@@ -33,3 +33,6 @@ dev = [
     "ruff>=0.17.6",
     "testcontainers>=4.15.0",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/versions/*.py" = ["I001", "UP007", "UP035"]
