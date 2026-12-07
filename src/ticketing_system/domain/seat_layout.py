@@ -89,9 +89,7 @@ def build_default_seat_layout() -> tuple[SeatLayout, ...]:
                         section_code=section.code,
                         row_label=row_label,
                         seat_number=seat_number,
-                        display_code=(
-                            f"{section.code}-{row_label}-{seat_number:02d}"
-                        ),
+                        display_code=(f"{section.code}-{row_label}-{seat_number:02d}"),
                         display_order=display_order,
                     )
                 )

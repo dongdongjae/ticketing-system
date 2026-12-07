@@ -5,8 +5,8 @@ from ticketing_system.domain.seat_layout import (
     DEFAULT_SECTION_LAYOUTS,
     build_default_seat_layout,
 )
-from ticketing_system.infrastructure.db.models.section import Section
 from ticketing_system.infrastructure.db.models.seat import Seat
+from ticketing_system.infrastructure.db.models.section import Section
 from ticketing_system.infrastructure.db.models.venue import Venue
 from ticketing_system.infrastructure.db.session import SessionLocal
 
@@ -16,15 +16,11 @@ DEFAULT_VENUE_TIMEZONE = "Asia/Seoul"
 
 def seed_default_venue(session: Session) -> str:
     existing_venue = session.scalar(
-        select(Venue)
-        .where(Venue.name == DEFAULT_VENUE_NAME)
-        .limit(1)
+        select(Venue).where(Venue.name == DEFAULT_VENUE_NAME).limit(1)
     )
 
     if existing_venue is not None:
-        raise ValueError(
-            f"Venue already exists: {DEFAULT_VENUE_NAME}"
-        )
+        raise ValueError(f"Venue already exists: {DEFAULT_VENUE_NAME}")
 
     venue = Venue(
         name=DEFAULT_VENUE_NAME,
@@ -72,10 +68,7 @@ def main() -> None:
     except ValueError as error:
         raise SystemExit(str(error)) from error
 
-    print(
-        f"Seeded {DEFAULT_VENUE_NAME} with 2,000 seats. "
-        f"venue_id={venue_id}"
-    )
+    print(f"Seeded {DEFAULT_VENUE_NAME} with 2,000 seats. venue_id={venue_id}")
 
 
 if __name__ == "__main__":

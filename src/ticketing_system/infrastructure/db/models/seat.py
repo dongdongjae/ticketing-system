@@ -21,6 +21,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from ticketing_system.infrastructure.db.base import Base
 
 if TYPE_CHECKING:
+    from ticketing_system.infrastructure.db.models.performance_seat import (
+        PerformanceSeat,
+    )
     from ticketing_system.infrastructure.db.models.section import Section
 
 
@@ -77,3 +80,7 @@ class Seat(Base):
     )
 
     section: Mapped[Section] = relationship(back_populates="seats")
+
+    performance_seats: Mapped[list[PerformanceSeat]] = relationship(
+        back_populates="seat",
+    )

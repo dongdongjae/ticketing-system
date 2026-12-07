@@ -10,6 +10,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from ticketing_system.infrastructure.db.base import Base
 
 if TYPE_CHECKING:
+    from ticketing_system.infrastructure.db.models.performance import (
+        Performance,
+    )
     from ticketing_system.infrastructure.db.models.section import Section
 
 
@@ -41,5 +44,9 @@ class Venue(Base):
     )
 
     sections: Mapped[list[Section]] = relationship(
+        back_populates="venue",
+    )
+
+    performances: Mapped[list[Performance]] = relationship(
         back_populates="venue",
     )
