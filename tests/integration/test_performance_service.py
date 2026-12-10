@@ -17,10 +17,6 @@ from ticketing_system.domain.enums import (
     PerformanceStatus,
     SeatGrade,
 )
-from ticketing_system.domain.seat_layout import (
-    DEFAULT_SECTION_LAYOUTS,
-    build_default_seat_layout,
-)
 from ticketing_system.infrastructure.db.models.performance import Performance
 from ticketing_system.infrastructure.db.models.performance_seat import (
     PerformanceSeat,
@@ -30,47 +26,6 @@ from ticketing_system.infrastructure.db.models.section import Section
 from ticketing_system.infrastructure.db.models.venue import Venue
 
 KST = ZoneInfo("Asia/Seoul")
-
-
-@pytest.fixture
-def venue_with_2000_seats(session: Session) -> Venue:
-    venue = Venue(
-        name="Test Arena",
-        timezone="Asia/Seoul",
-    )
-    session.add(venue)
-    session.flush()
-
-    sections_by_code: dict[str, Section] = {}
-
-    for layout in DEFAULT_SECTION_LAYOUTS:
-        section = Section(
-            venue_id=venue.id,
-            code=layout.code,
-            name=layout.name,
-            grade=layout.grade,
-            display_order=layout.display_order,
-        )
-        session.add(section)
-        sections_by_code[layout.code] = section
-
-    session.flush()
-
-    session.add_all(
-        [
-            Seat(
-                section_id=sections_by_code[seat.section_code].id,
-                row_label=seat.row_label,
-                seat_number=seat.seat_number,
-                display_code=seat.display_code,
-                display_order=seat.display_order,
-            )
-            for seat in build_default_seat_layout()
-        ]
-    )
-    session.flush()
-
-    return venue
 
 
 def create_command(
@@ -178,8 +133,9 @@ def test_created_performance_seats_are_available(
 
     statuses = set(
         session.scalars(
-            select(PerformanceSeat.status)
-            .where(PerformanceSeat.performance_id == performance.id)
+            select(PerformanceSeat.status).where(
+                PerformanceSeat.performance_id == performance.id
+            )
         )
     )
 
@@ -215,14 +171,14 @@ def test_performances_have_independent_inventory(
 
     first_seat_ids = set(
         session.scalars(
-            select(PerformanceSeat.id)
-            .where(PerformanceSeat.performance_id == first.id)
+            select(PerformanceSeat.id).where(PerformanceSeat.performance_id == first.id)
         )
     )
     second_seat_ids = set(
         session.scalars(
-            select(PerformanceSeat.id)
-            .where(PerformanceSeat.performance_id == second.id)
+            select(PerformanceSeat.id).where(
+                PerformanceSeat.performance_id == second.id
+            )
         )
     )
 
@@ -240,8 +196,6 @@ def test_create_performance_fails_for_unknown_venue(
             create_command(uuid4()),
         )
 
-    performance_count = session.scalar(
-        select(func.count()).select_from(Performance)
-    )
+    performance_count = session.scalar(select(func.count()).select_from(Performance))
 
     assert performance_count == 0

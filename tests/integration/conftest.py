@@ -10,6 +10,13 @@ from sqlalchemy.orm import Session
 from testcontainers.community.postgres import PostgresContainer
 
 from ticketing_system.core.config import get_settings
+from ticketing_system.domain.seat_layout import (
+    DEFAULT_SECTION_LAYOUTS,
+    build_default_seat_layout,
+)
+from ticketing_system.infrastructure.db.models.seat import Seat
+from ticketing_system.infrastructure.db.models.section import Section
+from ticketing_system.infrastructure.db.models.venue import Venue
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -73,3 +80,44 @@ def session(engine) -> Iterator[Session]:
         session.close()
         transaction.rollback()
         connection.close()
+
+
+@pytest.fixture
+def venue_with_2000_seats(session: Session) -> Venue:
+    venue = Venue(
+        name="Test Arena",
+        timezone="Asia/Seoul",
+    )
+    session.add(venue)
+    session.flush()
+
+    sections_by_code: dict[str, Section] = {}
+
+    for layout in DEFAULT_SECTION_LAYOUTS:
+        section = Section(
+            venue_id=venue.id,
+            code=layout.code,
+            name=layout.name,
+            grade=layout.grade,
+            display_order=layout.display_order,
+        )
+        session.add(section)
+        sections_by_code[layout.code] = section
+
+    session.flush()
+
+    session.add_all(
+        [
+            Seat(
+                section_id=sections_by_code[seat.section_code].id,
+                row_label=seat.row_label,
+                seat_number=seat.seat_number,
+                display_code=seat.display_code,
+                display_order=seat.display_order,
+            )
+            for seat in build_default_seat_layout()
+        ]
+    )
+    session.flush()
+
+    return venue
