@@ -60,19 +60,13 @@ def create_performance(
     if not command.title.strip():
         raise ValueError("Performance title must not be blank.")
 
-    if not (
-        command.booking_opens_at
-        < command.booking_closes_at
-        <= command.starts_at
-    ):
+    if not (command.booking_opens_at < command.booking_closes_at <= command.starts_at):
         raise ValueError("Invalid booking period.")
 
     venue = session.get(Venue, command.venue_id)
 
     if venue is None:
-        raise VenueNotFoundError(
-            f"Venue not found: {command.venue_id}"
-        )
+        raise VenueNotFoundError(f"Venue not found: {command.venue_id}")
 
     seat_rows = session.execute(
         select(Seat, Section.grade)
@@ -82,9 +76,7 @@ def create_performance(
     ).all()
 
     if not seat_rows:
-        raise VenueHasNoSeatsError(
-            f"Venue has no seats: {command.venue_id}"
-        )
+        raise VenueHasNoSeatsError(f"Venue has no seats: {command.venue_id}")
 
     performance = Performance(
         venue_id=command.venue_id,

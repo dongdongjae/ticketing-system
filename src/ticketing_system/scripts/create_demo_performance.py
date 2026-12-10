@@ -18,15 +18,11 @@ KST = ZoneInfo("Asia/Seoul")
 def main() -> None:
     with SessionLocal.begin() as session:
         venue_id = session.scalar(
-            select(Venue.id)
-            .where(Venue.name == DEFAULT_VENUE_NAME)
-            .limit(1)
+            select(Venue.id).where(Venue.name == DEFAULT_VENUE_NAME).limit(1)
         )
 
         if venue_id is None:
-            raise SystemExit(
-                "Seoul Arena does not exist. Run the venue seed first."
-            )
+            raise SystemExit("Seoul Arena does not exist. Run the venue seed first.")
 
         performance = create_performance(
             session=session,
@@ -62,10 +58,7 @@ def main() -> None:
         performance_id = performance.id
         performance_title = performance.title
 
-    print(
-        f"Created performance: {performance_title} "
-        f"(id={performance_id})"
-    )
+    print(f"Created performance: {performance_title} (id={performance_id})")
 
 
 if __name__ == "__main__":
