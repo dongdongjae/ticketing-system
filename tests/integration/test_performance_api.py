@@ -12,7 +12,6 @@ from ticketing_system.application.performance_service import (
 from ticketing_system.domain.enums import PerformanceStatus
 from ticketing_system.infrastructure.db.models.venue import Venue
 
-
 KST = ZoneInfo("Asia/Seoul")
 
 def create_open_performance(

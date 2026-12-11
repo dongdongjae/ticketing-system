@@ -11,10 +11,9 @@ from ticketing_system.core.security import (
     InvalidTokenError,
     decode_access_token,
 )
+from ticketing_system.domain.enums import UserRole
 from ticketing_system.infrastructure.db.models.user import User
 from ticketing_system.infrastructure.db.session import get_db
-from ticketing_system.domain.enums import UserRole
-
 
 SessionDep = Annotated[Session, Depends(get_db)]
 

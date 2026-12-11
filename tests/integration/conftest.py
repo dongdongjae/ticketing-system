@@ -5,14 +5,13 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from testcontainers.community.postgres import PostgresContainer
-from fastapi.testclient import TestClient
 
-from ticketing_system.core.config import get_settings
 from ticketing_system.api.dependencies import get_db
-from ticketing_system.main import app
+from ticketing_system.core.config import get_settings
 from ticketing_system.domain.seat_layout import (
     DEFAULT_SECTION_LAYOUTS,
     build_default_seat_layout,
@@ -20,6 +19,7 @@ from ticketing_system.domain.seat_layout import (
 from ticketing_system.infrastructure.db.models.seat import Seat
 from ticketing_system.infrastructure.db.models.section import Section
 from ticketing_system.infrastructure.db.models.venue import Venue
+from ticketing_system.main import app
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 

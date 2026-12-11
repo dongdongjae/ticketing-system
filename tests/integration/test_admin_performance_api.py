@@ -18,7 +18,6 @@ from ticketing_system.domain.enums import (
 from ticketing_system.infrastructure.db.models.user import User
 from ticketing_system.infrastructure.db.models.venue import Venue
 
-
 KST = ZoneInfo("Asia/Seoul")
 
 def create_draft_performance(
