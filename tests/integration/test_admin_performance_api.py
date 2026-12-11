@@ -220,3 +220,107 @@ def test_open_performance_returns_404_for_unknown_id(
     )
 
     assert response.status_code == 404
+
+
+def test_admin_can_close_open_performance(
+    client: TestClient,
+    session: Session,
+    venue_with_2000_seats: Venue,
+) -> None:
+    performance = create_draft_performance(
+        session,
+        venue_with_2000_seats,
+    )
+    email = "admin@example.com"
+    access_token = register_and_login(client, email=email)
+    make_admin(session, email=email)
+
+    open_response = client.post(
+        f"/api/v1/admin/performances/{performance.id}/open",
+        headers=bearer_headers(access_token),
+    )
+    close_response = client.post(
+        f"/api/v1/admin/performances/{performance.id}/close",
+        headers=bearer_headers(access_token),
+    )
+
+    assert open_response.status_code == 200
+    assert close_response.status_code == 200
+    assert close_response.json()["status"] == "CLOSED"
+
+
+def test_close_rejects_draft_performance(
+    client: TestClient,
+    session: Session,
+    venue_with_2000_seats: Venue,
+) -> None:
+    performance = create_draft_performance(
+        session,
+        venue_with_2000_seats,
+    )
+    email = "admin@example.com"
+    access_token = register_and_login(client, email=email)
+    make_admin(session, email=email)
+
+    response = client.post(
+        f"/api/v1/admin/performances/{performance.id}/close",
+        headers=bearer_headers(access_token),
+    )
+
+    assert response.status_code == 409
+
+
+def test_admin_can_cancel_closed_performance(
+    client: TestClient,
+    session: Session,
+    venue_with_2000_seats: Venue,
+) -> None:
+    performance = create_draft_performance(
+        session,
+        venue_with_2000_seats,
+    )
+    email = "admin@example.com"
+    access_token = register_and_login(client, email=email)
+    make_admin(session, email=email)
+
+    client.post(
+        f"/api/v1/admin/performances/{performance.id}/open",
+        headers=bearer_headers(access_token),
+    )
+    client.post(
+        f"/api/v1/admin/performances/{performance.id}/close",
+        headers=bearer_headers(access_token),
+    )
+    response = client.post(
+        f"/api/v1/admin/performances/{performance.id}/cancel",
+        headers=bearer_headers(access_token),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "CANCELLED"
+
+
+def test_cancel_rejects_cancelled_performance(
+    client: TestClient,
+    session: Session,
+    venue_with_2000_seats: Venue,
+) -> None:
+    performance = create_draft_performance(
+        session,
+        venue_with_2000_seats,
+    )
+    email = "admin@example.com"
+    access_token = register_and_login(client, email=email)
+    make_admin(session, email=email)
+
+    first_response = client.post(
+        f"/api/v1/admin/performances/{performance.id}/cancel",
+        headers=bearer_headers(access_token),
+    )
+    second_response = client.post(
+        f"/api/v1/admin/performances/{performance.id}/cancel",
+        headers=bearer_headers(access_token),
+    )
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 409
