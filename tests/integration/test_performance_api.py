@@ -1,11 +1,9 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from ticketing_system.api.dependencies import get_db
 from ticketing_system.application.performance_service import (
     CreatePerformanceCommand,
     TicketPrices,
@@ -13,23 +11,9 @@ from ticketing_system.application.performance_service import (
 )
 from ticketing_system.domain.enums import PerformanceStatus
 from ticketing_system.infrastructure.db.models.venue import Venue
-from ticketing_system.main import app
+
 
 KST = ZoneInfo("Asia/Seoul")
-
-
-@pytest.fixture
-def client(session: Session):
-    def override_get_db():
-        yield session
-
-    app.dependency_overrides[get_db] = override_get_db
-
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
-
 
 def create_open_performance(
     session: Session,

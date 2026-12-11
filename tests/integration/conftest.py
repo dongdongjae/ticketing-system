@@ -8,8 +8,11 @@ from alembic.config import Config
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from testcontainers.community.postgres import PostgresContainer
+from fastapi.testclient import TestClient
 
 from ticketing_system.core.config import get_settings
+from ticketing_system.api.dependencies import get_db
+from ticketing_system.main import app
 from ticketing_system.domain.seat_layout import (
     DEFAULT_SECTION_LAYOUTS,
     build_default_seat_layout,
@@ -121,3 +124,16 @@ def venue_with_2000_seats(session: Session) -> Venue:
     session.flush()
 
     return venue
+
+
+@pytest.fixture
+def client(session: Session) -> Iterator[TestClient]:
+    def override_get_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+    app.dependency_overrides.clear()
