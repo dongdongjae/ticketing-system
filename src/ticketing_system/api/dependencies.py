@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Security, status
@@ -74,3 +75,10 @@ def require_admin(current_user: CurrentUser) -> User:
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def get_current_time() -> datetime:
+    return datetime.now(UTC)
+
+
+CurrentTime = Annotated[datetime, Depends(get_current_time)]
