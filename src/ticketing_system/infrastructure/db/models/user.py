@@ -1,14 +1,19 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import Boolean, DateTime, Enum, String, Uuid, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ticketing_system.domain.enums import UserRole
 from ticketing_system.infrastructure.db.base import Base
 
+if TYPE_CHECKING:
+    from ticketing_system.infrastructure.db.models.reservation import (
+        Reservation,
+    )
 
 class User(Base):
     __tablename__ = "users"
@@ -50,3 +55,7 @@ class User(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+    
+    reservations: Mapped[list[Reservation]] = relationship(
+    back_populates="user",
+)

@@ -24,6 +24,9 @@ if TYPE_CHECKING:
     from ticketing_system.infrastructure.db.models.performance_seat import (
         PerformanceSeat,
     )
+    from ticketing_system.infrastructure.db.models.reservation import (
+        Reservation,
+    )
     from ticketing_system.infrastructure.db.models.venue import Venue
 
 
@@ -96,3 +99,8 @@ class Performance(Base):
     performance_seats: Mapped[list[PerformanceSeat]] = relationship(
         back_populates="performance",
     )
+
+    reservations: Mapped[list[Reservation]] = relationship(
+        back_populates="performance",
+    )
+

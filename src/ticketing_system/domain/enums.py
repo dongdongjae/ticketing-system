@@ -23,3 +23,8 @@ class PerformanceSeatStatus(StrEnum):
 class UserRole(StrEnum):
     USER = "USER"
     ADMIN = "ADMIN"
+
+
+class ReservationStatus(StrEnum):
+    CONFIRMED = "CONFIRMED"
+    CANCELLED = "CANCELLED"
