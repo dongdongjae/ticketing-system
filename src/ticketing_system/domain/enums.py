@@ -18,3 +18,8 @@ class PerformanceStatus(StrEnum):
 class PerformanceSeatStatus(StrEnum):
     AVAILABLE = "AVAILABLE"
     SOLD = "SOLD"
+
+
+class UserRole(StrEnum):
+    USER = "USER"
+    ADMIN = "ADMIN"
