@@ -22,7 +22,7 @@ from ticketing_system.infrastructure.db.base import Base
 
 if TYPE_CHECKING:
     from ticketing_system.infrastructure.db.models.performance import Performance
-    from ticketing_system.infrastructure.db.models.reservation import (
+    from ticketing_system.infrastructure.db.models.reservation_seat import (
         ReservationSeat,
     )
     from ticketing_system.infrastructure.db.models.seat import Seat
