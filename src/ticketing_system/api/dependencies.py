@@ -13,12 +13,14 @@ from ticketing_system.core.security import (
 )
 from ticketing_system.infrastructure.db.models.user import User
 from ticketing_system.infrastructure.db.session import get_db
+from ticketing_system.domain.enums import UserRole
+
 
 SessionDep = Annotated[Session, Depends(get_db)]
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
-
+# User
 def get_current_user(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
@@ -61,3 +63,15 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+# Admin
+def require_admin(current_user: CurrentUser) -> User:
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin permission required.",
+        )
+    return current_user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]

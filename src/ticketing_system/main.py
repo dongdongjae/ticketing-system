@@ -4,6 +4,10 @@ from ticketing_system.api.v1.auth import router as auth_router
 from ticketing_system.api.v1.performances import (
     router as performances_router,
 )
+from ticketing_system.api.v1.admin_performances import (
+    router as admin_performances_router,
+)
+
 
 app = FastAPI(
     title="Concert Ticketing API",
@@ -17,6 +21,11 @@ app.include_router(
 
 app.include_router(
     performances_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    admin_performances_router,
     prefix="/api/v1",
 )
 
