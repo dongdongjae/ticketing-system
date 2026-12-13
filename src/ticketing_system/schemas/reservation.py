@@ -17,6 +17,7 @@ class CreateReservationRequest(BaseModel):
 class ReservationSeatResponse(BaseModel):
     performance_seat_id: UUID
     price: int
+    status: ReservationStatus
 
 
 class ReservationResponse(BaseModel):

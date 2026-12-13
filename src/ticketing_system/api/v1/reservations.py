@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, HTTPException, status
 
 from ticketing_system.api.dependencies import (
@@ -13,8 +15,11 @@ from ticketing_system.application.reservation_service import (
     InvalidSeatSelectionError,
     PerformanceNotBookableError,
     PerformanceNotFoundError,
+    ReservationNotCancellableError,
+    ReservationNotFoundError,
     SeatNotAvailableError,
     TicketLimitExceededError,
+    cancel_reservation,
     create_reservation,
 )
 from ticketing_system.schemas.reservation import (
@@ -87,6 +92,7 @@ def create_reservation_api(
             ReservationSeatResponse(
                 performance_seat_id=seat.performance_seat_id,
                 price=seat.price,
+                status=seat.status,
             )
             for seat in reservation.reservation_seats
         ],
@@ -108,3 +114,53 @@ def list_my_reservations(
             current_user.id,
         )
     ]
+
+
+@router.post(
+    "/{reservation_id}/cancel",
+    response_model=ReservationResponse,
+)
+def cancel_my_reservation(
+    reservation_id: UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+    now: CurrentTime,
+) -> ReservationResponse:
+    try:
+        reservation = cancel_reservation(
+            session,
+            reservation_id=reservation_id,
+            user_id=current_user.id,
+            now=now,
+        )
+        session.commit()
+        session.refresh(reservation)
+    except ReservationNotFoundError as error:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reservation not found.",
+        ) from error
+    except ReservationNotCancellableError as error:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Reservation cannot be cancelled.",
+        ) from error
+
+    return ReservationResponse(
+        id=reservation.id,
+        performance_id=reservation.performance_id,
+        status=reservation.status,
+        ticket_count=reservation.ticket_count,
+        total_amount=reservation.total_amount,
+        created_at=reservation.created_at,
+        seats=[
+            ReservationSeatResponse(
+                performance_seat_id=seat.performance_seat_id,
+                price=seat.price,
+                status=seat.status,
+            )
+            for seat in reservation.reservation_seats
+        ],
+    )

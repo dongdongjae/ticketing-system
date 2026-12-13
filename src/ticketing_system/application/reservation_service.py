@@ -46,6 +46,14 @@ class TicketLimitExceededError(Exception):
     pass
 
 
+class ReservationNotFoundError(Exception):
+    pass
+
+
+class ReservationNotCancellableError(Exception):
+    pass
+
+
 @dataclass(frozen=True, slots=True)
 class CreateReservationCommand:
     user_id: UUID
@@ -56,9 +64,7 @@ class CreateReservationCommand:
         if not self.performance_seat_ids:
             raise InvalidSeatSelectionError
 
-        if len(set(self.performance_seat_ids)) != len(
-            self.performance_seat_ids
-        ):
+        if len(set(self.performance_seat_ids)) != len(self.performance_seat_ids):
             raise InvalidSeatSelectionError
 
 
@@ -70,9 +76,7 @@ def create_reservation(
 ) -> Reservation:
     # 같은 사용자의 동시 예약을 직렬화
     user = session.scalar(
-        select(User)
-        .where(User.id == command.user_id)
-        .with_for_update()
+        select(User).where(User.id == command.user_id).with_for_update()
     )
     if user is None:
         raise UserNotFoundError
@@ -88,11 +92,7 @@ def create_reservation(
     if performance.status != PerformanceStatus.OPEN:
         raise PerformanceNotBookableError
 
-    if not (
-        performance.booking_opens_at
-        <= now
-        < performance.booking_closes_at
-    ):
+    if not (performance.booking_opens_at <= now < performance.booking_closes_at):
         raise PerformanceNotBookableError
 
     requested_seat_count = len(command.performance_seat_ids)
@@ -114,11 +114,10 @@ def create_reservation(
         raise InvalidSeatSelectionError
 
     if any(
-        seat.status != PerformanceSeatStatus.AVAILABLE
-        for seat in performance_seats
+        seat.status != PerformanceSeatStatus.AVAILABLE for seat in performance_seats
     ):
         raise SeatNotAvailableError
-    
+
     confirmed_ticket_count = session.scalar(
         select(
             func.coalesce(
@@ -133,10 +132,7 @@ def create_reservation(
     )
 
     # 이전 예약 + 현재 예약
-    if (
-        confirmed_ticket_count + requested_seat_count
-        > performance.max_tickets_per_user
-    ):
+    if confirmed_ticket_count + requested_seat_count > performance.max_tickets_per_user:
         raise TicketLimitExceededError
 
     reservation = Reservation(
@@ -161,6 +157,68 @@ def create_reservation(
 
     for seat in performance_seats:
         seat.status = PerformanceSeatStatus.SOLD
+
+    session.flush()
+
+    return reservation
+
+
+def cancel_reservation(
+    session: Session,
+    *,
+    reservation_id: UUID,
+    user_id: UUID,
+    now: datetime,
+) -> Reservation:
+    reservation = session.scalar(
+        select(Reservation)
+        .where(
+            Reservation.id == reservation_id,
+            Reservation.user_id == user_id,
+        )
+        .with_for_update()
+    )
+
+    if reservation is None:
+        raise ReservationNotFoundError
+
+    if reservation.status != ReservationStatus.CONFIRMED:
+        raise ReservationNotCancellableError
+
+    performance = session.scalar(
+        select(Performance)
+        .where(Performance.id == reservation.performance_id)
+        .with_for_update()
+    )
+
+    if performance is None or now >= performance.starts_at:
+        raise ReservationNotCancellableError
+
+    reservation_seats = session.scalars(
+        select(ReservationSeat)
+        .where(ReservationSeat.reservation_id == reservation.id)
+        .with_for_update()
+    ).all()
+
+    performance_seat_ids = [
+        reservation_seat.performance_seat_id for reservation_seat in reservation_seats
+    ]
+
+    performance_seats = session.scalars(
+        select(PerformanceSeat)
+        .where(PerformanceSeat.id.in_(performance_seat_ids))
+        .order_by(PerformanceSeat.id)
+        .with_for_update()
+    ).all()
+
+    reservation.status = ReservationStatus.CANCELLED
+    reservation.cancelled_at = now
+
+    for reservation_seat in reservation_seats:
+        reservation_seat.status = ReservationStatus.CANCELLED
+
+    for performance_seat in performance_seats:
+        performance_seat.status = PerformanceSeatStatus.AVAILABLE
 
     session.flush()
 

@@ -62,7 +62,6 @@ def register_and_login(
     return login_response.json()["access_token"]
 
 
-
 def auth_headers(access_token: str) -> dict[str, str]:
     return {
         "Authorization": f"Bearer {access_token}",
@@ -354,5 +353,201 @@ def test_list_my_reservations_requires_authentication(
     booking_client: TestClient,
 ) -> None:
     response = booking_client.get("/api/v1/reservations/me")
+
+    assert response.status_code == 401
+
+
+def test_cancel_reservation_releases_seat_for_rebooking(
+    booking_client: TestClient,
+    session: Session,
+    venue_with_2000_seats: Venue,
+) -> None:
+    performance = create_open_performance(
+        session,
+        venue_with_2000_seats,
+    )
+    seat = get_performance_seats(session, performance.id, count=1)[0]
+
+    first_user_token = register_and_login(
+        booking_client,
+        email="first-user@example.com",
+    )
+    second_user_token = register_and_login(
+        booking_client,
+        email="second-user@example.com",
+    )
+
+    create_response = booking_client.post(
+        "/api/v1/reservations",
+        headers=auth_headers(first_user_token),
+        json={
+            "performance_id": str(performance.id),
+            "performance_seat_ids": [str(seat.id)],
+        },
+    )
+    assert create_response.status_code == 201
+
+    reservation_id = create_response.json()["id"]
+
+    cancel_response = booking_client.post(
+        f"/api/v1/reservations/{reservation_id}/cancel",
+        headers=auth_headers(first_user_token),
+    )
+
+    assert cancel_response.status_code == 200
+    assert cancel_response.json()["status"] == "CANCELLED"
+    assert cancel_response.json()["seats"][0]["status"] == "CANCELLED"
+
+    session.expire_all()
+
+    released_seat = session.get(PerformanceSeat, seat.id)
+    assert released_seat is not None
+    assert released_seat.status == PerformanceSeatStatus.AVAILABLE
+
+    rebook_response = booking_client.post(
+        "/api/v1/reservations",
+        headers=auth_headers(second_user_token),
+        json={
+            "performance_id": str(performance.id),
+            "performance_seat_ids": [str(seat.id)],
+        },
+    )
+
+    assert rebook_response.status_code == 201
+
+
+def test_cancel_reservation_rejects_another_users_reservation(
+    booking_client: TestClient,
+    session: Session,
+    venue_with_2000_seats: Venue,
+) -> None:
+    performance = create_open_performance(
+        session,
+        venue_with_2000_seats,
+    )
+    seat = get_performance_seats(session, performance.id, count=1)[0]
+
+    owner_token = register_and_login(
+        booking_client,
+        email="owner@example.com",
+    )
+    other_user_token = register_and_login(
+        booking_client,
+        email="other@example.com",
+    )
+
+    create_response = booking_client.post(
+        "/api/v1/reservations",
+        headers=auth_headers(owner_token),
+        json={
+            "performance_id": str(performance.id),
+            "performance_seat_ids": [str(seat.id)],
+        },
+    )
+    reservation_id = create_response.json()["id"]
+
+    response = booking_client.post(
+        f"/api/v1/reservations/{reservation_id}/cancel",
+        headers=auth_headers(other_user_token),
+    )
+
+    assert response.status_code == 404
+
+
+def test_cancel_reservation_rejects_already_cancelled_reservation(
+    booking_client: TestClient,
+    session: Session,
+    venue_with_2000_seats: Venue,
+) -> None:
+    performance = create_open_performance(
+        session,
+        venue_with_2000_seats,
+    )
+    seat = get_performance_seats(session, performance.id, count=1)[0]
+    access_token = register_and_login(booking_client)
+
+    create_response = booking_client.post(
+        "/api/v1/reservations",
+        headers=auth_headers(access_token),
+        json={
+            "performance_id": str(performance.id),
+            "performance_seat_ids": [str(seat.id)],
+        },
+    )
+    reservation_id = create_response.json()["id"]
+
+    first_response = booking_client.post(
+        f"/api/v1/reservations/{reservation_id}/cancel",
+        headers=auth_headers(access_token),
+    )
+    second_response = booking_client.post(
+        f"/api/v1/reservations/{reservation_id}/cancel",
+        headers=auth_headers(access_token),
+    )
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 409
+
+
+def test_cancel_reservation_rejects_after_performance_starts(
+    booking_client: TestClient,
+    session: Session,
+    venue_with_2000_seats: Venue,
+) -> None:
+    performance = create_open_performance(
+        session,
+        venue_with_2000_seats,
+    )
+    seat = get_performance_seats(session, performance.id, count=1)[0]
+    access_token = register_and_login(booking_client)
+
+    create_response = booking_client.post(
+        "/api/v1/reservations",
+        headers=auth_headers(access_token),
+        json={
+            "performance_id": str(performance.id),
+            "performance_seat_ids": [str(seat.id)],
+        },
+    )
+    assert create_response.status_code == 201
+
+    reservation_id = create_response.json()["id"]
+
+    app.dependency_overrides[get_current_time] = lambda: datetime(
+        2027,
+        3,
+        20,
+        19,
+        0,
+        tzinfo=KST,
+    )
+
+    response = booking_client.post(
+        f"/api/v1/reservations/{reservation_id}/cancel",
+        headers=auth_headers(access_token),
+    )
+
+    assert response.status_code == 409
+
+
+def test_cancel_reservation_returns_404_for_unknown_id(
+    booking_client: TestClient,
+) -> None:
+    access_token = register_and_login(booking_client)
+
+    response = booking_client.post(
+        f"/api/v1/reservations/{uuid4()}/cancel",
+        headers=auth_headers(access_token),
+    )
+
+    assert response.status_code == 404
+
+
+def test_cancel_reservation_requires_authentication(
+    booking_client: TestClient,
+) -> None:
+    response = booking_client.post(
+        f"/api/v1/reservations/{uuid4()}/cancel",
+    )
 
     assert response.status_code == 401
