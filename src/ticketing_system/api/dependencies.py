@@ -20,6 +20,7 @@ SessionDep = Annotated[Session, Depends(get_db)]
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+
 # User
 def get_current_user(
     credentials: Annotated[
@@ -63,6 +64,7 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
 
 # Admin
 def require_admin(current_user: CurrentUser) -> User:

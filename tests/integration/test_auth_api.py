@@ -52,10 +52,7 @@ def test_register_creates_user(
     assert result["email"] == "user@example.com"
     assert result["role"] == "USER"
 
-    user = session.scalar(
-        select(User)
-        .where(User.email == "user@example.com")
-    )
+    user = session.scalar(select(User).where(User.email == "user@example.com"))
 
     assert user is not None
     assert user.password_hash != "safe-password"
@@ -135,10 +132,7 @@ def test_get_me_rejects_inactive_user(
     login_response = login_user(client)
     access_token = login_response.json()["access_token"]
 
-    user = session.scalar(
-        select(User)
-        .where(User.email == "user@example.com")
-    )
+    user = session.scalar(select(User).where(User.email == "user@example.com"))
     assert user is not None
 
     user.is_active = False

@@ -103,4 +103,3 @@ class Performance(Base):
     reservations: Mapped[list[Reservation]] = relationship(
         back_populates="performance",
     )
-

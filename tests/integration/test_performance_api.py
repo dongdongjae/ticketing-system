@@ -14,6 +14,7 @@ from ticketing_system.infrastructure.db.models.venue import Venue
 
 KST = ZoneInfo("Asia/Seoul")
 
+
 def create_open_performance(
     session: Session,
     venue: Venue,

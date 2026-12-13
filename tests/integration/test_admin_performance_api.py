@@ -20,6 +20,7 @@ from ticketing_system.infrastructure.db.models.venue import Venue
 
 KST = ZoneInfo("Asia/Seoul")
 
+
 def create_draft_performance(
     session: Session,
     venue: Venue,
@@ -86,9 +87,7 @@ def make_admin(
     *,
     email: str,
 ) -> None:
-    user = session.scalar(
-        select(User).where(User.email == email)
-    )
+    user = session.scalar(select(User).where(User.email == email))
     assert user is not None
 
     user.role = UserRole.ADMIN
@@ -171,9 +170,7 @@ def test_opened_performance_is_publicly_visible(
     )
     assert open_response.status_code == 200
 
-    response = client.get(
-        f"/api/v1/performances/{performance.id}"
-    )
+    response = client.get(f"/api/v1/performances/{performance.id}")
 
     assert response.status_code == 200
     assert response.json()["id"] == str(performance.id)

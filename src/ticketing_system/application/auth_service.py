@@ -33,9 +33,7 @@ def register_user(
     normalized_email = normalize_email(email)
 
     existing_user = session.scalar(
-        select(User)
-        .where(User.email == normalized_email)
-        .limit(1)
+        select(User).where(User.email == normalized_email).limit(1)
     )
 
     if existing_user is not None:
@@ -61,11 +59,7 @@ def authenticate_user(
 ) -> User:
     normalized_email = normalize_email(email)
 
-    user = session.scalar(
-        select(User)
-        .where(User.email == normalized_email)
-        .limit(1)
-    )
+    user = session.scalar(select(User).where(User.email == normalized_email).limit(1))
 
     if user is None or not verify_password(
         password,

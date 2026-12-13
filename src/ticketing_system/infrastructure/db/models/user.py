@@ -15,6 +15,7 @@ if TYPE_CHECKING:
         Reservation,
     )
 
+
 class User(Base):
     __tablename__ = "users"
 
@@ -55,7 +56,7 @@ class User(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
-    
+
     reservations: Mapped[list[Reservation]] = relationship(
-    back_populates="user",
-)
+        back_populates="user",
+    )
