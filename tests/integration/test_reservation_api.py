@@ -36,11 +36,15 @@ def booking_client(client: TestClient):
     app.dependency_overrides.pop(get_current_time, None)
 
 
-def register_and_login(client: TestClient) -> str:
+def register_and_login(
+    client: TestClient,
+    *,
+    email: str = "reservation-api@example.com",
+) -> str:
     register_response = client.post(
         "/api/v1/auth/register",
         json={
-            "email": "reservation-api@example.com",
+            "email": email,
             "password": "safe-password",
         },
     )
@@ -49,13 +53,14 @@ def register_and_login(client: TestClient) -> str:
     login_response = client.post(
         "/api/v1/auth/login",
         json={
-            "email": "reservation-api@example.com",
+            "email": email,
             "password": "safe-password",
         },
     )
     assert login_response.status_code == 200
 
     return login_response.json()["access_token"]
+
 
 
 def auth_headers(access_token: str) -> dict[str, str]:
@@ -278,3 +283,76 @@ def test_create_reservation_returns_404_for_unknown_performance(
     )
 
     assert response.status_code == 404
+
+
+def test_list_my_reservations_returns_only_current_users_data(
+    booking_client: TestClient,
+    session: Session,
+    venue_with_2000_seats: Venue,
+) -> None:
+    performance = create_open_performance(
+        session,
+        venue_with_2000_seats,
+    )
+    seats = get_performance_seats(session, performance.id, count=2)
+
+    first_user_token = register_and_login(
+        booking_client,
+        email="first-user@example.com",
+    )
+    second_user_token = register_and_login(
+        booking_client,
+        email="second-user@example.com",
+    )
+
+    first_reservation_response = booking_client.post(
+        "/api/v1/reservations",
+        headers=auth_headers(first_user_token),
+        json={
+            "performance_id": str(performance.id),
+            "performance_seat_ids": [str(seats[0].id)],
+        },
+    )
+    second_reservation_response = booking_client.post(
+        "/api/v1/reservations",
+        headers=auth_headers(second_user_token),
+        json={
+            "performance_id": str(performance.id),
+            "performance_seat_ids": [str(seats[1].id)],
+        },
+    )
+
+    assert first_reservation_response.status_code == 201
+    assert second_reservation_response.status_code == 201
+
+    response = booking_client.get(
+        "/api/v1/reservations/me",
+        headers=auth_headers(first_user_token),
+    )
+
+    assert response.status_code == 200
+
+    reservations = response.json()
+
+    assert len(reservations) == 1
+    assert reservations[0]["id"] == first_reservation_response.json()["id"]
+    assert reservations[0]["performance_id"] == str(performance.id)
+    assert reservations[0]["performance_title"] == "Reservation API Concert"
+    assert reservations[0]["starts_at"]
+    assert reservations[0]["ticket_count"] == 1
+    assert reservations[0]["seats"] == [
+        {
+            "performance_seat_id": str(seats[0].id),
+            "display_code": seats[0].seat.display_code,
+            "price": seats[0].price,
+            "status": "CONFIRMED",
+        }
+    ]
+
+
+def test_list_my_reservations_requires_authentication(
+    booking_client: TestClient,
+) -> None:
+    response = booking_client.get("/api/v1/reservations/me")
+
+    assert response.status_code == 401

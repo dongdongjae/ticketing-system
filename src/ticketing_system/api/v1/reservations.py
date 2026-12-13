@@ -5,6 +5,9 @@ from ticketing_system.api.dependencies import (
     CurrentUser,
     SessionDep,
 )
+from ticketing_system.application.reservation_query_service import (
+    list_user_reservations,
+)
 from ticketing_system.application.reservation_service import (
     CreateReservationCommand,
     InvalidSeatSelectionError,
@@ -16,6 +19,7 @@ from ticketing_system.application.reservation_service import (
 )
 from ticketing_system.schemas.reservation import (
     CreateReservationRequest,
+    ReservationHistoryResponse,
     ReservationResponse,
     ReservationSeatResponse,
 )
@@ -87,3 +91,20 @@ def create_reservation_api(
             for seat in reservation.reservation_seats
         ],
     )
+
+
+@router.get(
+    "/me",
+    response_model=list[ReservationHistoryResponse],
+)
+def list_my_reservations(
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> list[ReservationHistoryResponse]:
+    return [
+        ReservationHistoryResponse.model_validate(reservation)
+        for reservation in list_user_reservations(
+            session,
+            current_user.id,
+        )
+    ]
