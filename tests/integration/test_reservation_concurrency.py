@@ -3,9 +3,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from queue import Queue
 from threading import Event, Thread
+from time import monotonic, sleep
 from uuid import UUID
 from zoneinfo import ZoneInfo
-from time import monotonic, sleep
 
 import pytest
 from sqlalchemy import delete, func, select, text
@@ -40,7 +40,6 @@ from ticketing_system.infrastructure.db.models.seat import Seat
 from ticketing_system.infrastructure.db.models.section import Section
 from ticketing_system.infrastructure.db.models.user import User
 from ticketing_system.infrastructure.db.models.venue import Venue
-
 
 KST = ZoneInfo("Asia/Seoul")
 BOOKING_NOW = datetime(2027, 2, 25, 12, 0, tzinfo=KST)
@@ -241,70 +240,68 @@ def test_only_one_user_can_reserve_same_seat_concurrently(
     allow_first_commit = Event()
     second_attempt_started = Event()
     second_backend_pids: Queue[int] = Queue()
-    results: Queue[tuple[str, str | BaseException]] = Queue()
+    results: Queue[tuple[str, str | Exception]] = Queue()
 
     def reserve_first_user() -> None:
         try:
-            with Session(engine) as session:
-                with session.begin():
-                    create_reservation(
-                        session,
-                        CreateReservationCommand(
-                            user_id=(
-                                concurrent_reservation_data.first_user_id
-                            ),
-                            performance_id=(
-                                concurrent_reservation_data.performance_id
-                            ),
-                            performance_seat_ids=[
-                                concurrent_reservation_data.performance_seat_id
-                            ],
+            with Session(engine) as session, session.begin():
+                create_reservation(
+                    session,
+                    CreateReservationCommand(
+                        user_id=(
+                            concurrent_reservation_data.first_user_id
                         ),
-                        now=BOOKING_NOW,
+                        performance_id=(
+                            concurrent_reservation_data.performance_id
+                        ),
+                        performance_seat_ids=[
+                            concurrent_reservation_data.performance_seat_id
+                        ],
+                    ),
+                    now=BOOKING_NOW,
+                )
+
+                # 예약과 행 잠금은 확보했지만 아직 commit하지 않는다.
+                first_reservation_ready.set()
+
+                if not allow_first_commit.wait(timeout=10):
+                    raise TimeoutError(
+                        "First reservation was not released."
                     )
-
-                    # 예약과 행 잠금은 확보했지만 아직 commit하지 않는다.
-                    first_reservation_ready.set()
-
-                    if not allow_first_commit.wait(timeout=10):
-                        raise TimeoutError(
-                            "First reservation was not released."
-                        )
-        except BaseException as error:
+        except Exception as error:  # noqa: BLE001 - 스레드 예외를 큐로 전달하기 위해 포괄 처리
             results.put(("first", error))
         else:
             results.put(("first", "success"))
 
     def reserve_second_user() -> None:
         try:
-            with Session(engine) as session:
-                with session.begin():
-                    backend_pid = session.scalar(
-                        select(func.pg_backend_pid())
-                    )
-                    assert backend_pid is not None
+            with Session(engine) as session, session.begin():
+                backend_pid = session.scalar(
+                    select(func.pg_backend_pid())
+                )
+                assert backend_pid is not None
 
-                    second_backend_pids.put(backend_pid)
-                    second_attempt_started.set()
+                second_backend_pids.put(backend_pid)
+                second_attempt_started.set()
 
-                    create_reservation(
-                        session,
-                        CreateReservationCommand(
-                            user_id=(
-                                concurrent_reservation_data.second_user_id
-                            ),
-                            performance_id=(
-                                concurrent_reservation_data.performance_id
-                            ),
-                            performance_seat_ids=[
-                                concurrent_reservation_data.performance_seat_id
-                            ],
+                create_reservation(
+                    session,
+                    CreateReservationCommand(
+                        user_id=(
+                            concurrent_reservation_data.second_user_id
                         ),
-                        now=BOOKING_NOW,
-                    )
+                        performance_id=(
+                            concurrent_reservation_data.performance_id
+                        ),
+                        performance_seat_ids=[
+                            concurrent_reservation_data.performance_seat_id
+                        ],
+                    ),
+                    now=BOOKING_NOW,
+                )
         except SeatNotAvailableError:
             results.put(("second", "seat-not-available"))
-        except BaseException as error:
+        except Exception as error:  # noqa: BLE001 - 스레드 예외를 큐로 전달하기 위해 포괄 처리
             results.put(("second", error))
         else:
             results.put(("second", "success"))
@@ -352,7 +349,7 @@ def test_only_one_user_can_reserve_same_seat_concurrently(
     unexpected_errors = [
         outcome
         for _, outcome in outcomes
-        if isinstance(outcome, BaseException)
+        if isinstance(outcome, Exception)
     ]
     assert unexpected_errors == []
 
